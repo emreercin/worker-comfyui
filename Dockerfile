@@ -5,7 +5,7 @@ ARG BASE_IMAGE=nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04
 FROM ${BASE_IMAGE} AS base
 
 # Build arguments for this stage with sensible defaults for standalone builds
-ARG COMFYUI_VERSION=0.34.0
+ARG COMFYUI_VERSION=0.47.0
 ARG CUDA_VERSION_FOR_COMFY=12.8
 ARG ENABLE_PYTORCH_UPGRADE=false
 ARG PYTORCH_INDEX_URL
@@ -86,13 +86,15 @@ RUN if [ "$ENABLE_PYTORCH_UPGRADE" = "true" ]; then \
 # a cu13 torch fails CUDA init at startup. cu128 builds run on driver >= 570,
 # i.e. every allowed host. Installing torch first satisfies the bare `torch`
 # requirement so the PyPI pass doesn't touch it.
-RUN uv pip install torch==2.11.0 torchvision==0.26.0 torchaudio==2.11.0 \
-      --index-url https://download.pytorch.org/whl/cu128 \
+# Fork change (emreercin): match the local ComfyUI 0.47 stack instead: torch 2.14.1
+# CUDA 13.0 builds (needs host driver >= 580; pin the endpoint to CUDA >= 13.0) and
+# transformers 5.x (current ComfyUI runs fine with it), so local workflows behave the same.
+RUN uv pip install torch==2.14.1 torchvision==0.29.1 torchaudio==2.11.0 \
+      --index-url https://download.pytorch.org/whl/cu130 \
     && uv pip install -r /comfyui/requirements.txt \
     && for r in /comfyui/custom_nodes/*/requirements.txt; do \
          [ -f "$r" ] && uv pip install -r "$r" || true; \
-       done \
-    && uv pip install "transformers>=4.50.3,<5" "huggingface-hub<1.0"
+       done
 
 # Build-time smoke test: actually start ComfyUI (imports the full node graph) so
 # a startup-breaking dependency is caught HERE, at build time, instead of as a
