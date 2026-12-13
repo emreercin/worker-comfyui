@@ -89,6 +89,11 @@ RUN if [ "$ENABLE_PYTORCH_UPGRADE" = "true" ]; then \
 # a cu13 torch fails CUDA init at startup. cu128 builds run on driver >= 570,
 # i.e. every allowed host. Installing torch first satisfies the bare `torch`
 # requirement so the PyPI pass doesn't touch it.
+# Fork change (emreercin): Krea 2 Identity Edit nodes (Krea2EditModelPatch, Krea2EditGroundedEncode),
+# pinned to v2.0.0. No Python dependencies; installed before the smoke test so it imports them.
+RUN git clone https://github.com/lbouaraba/comfyui-krea2edit /comfyui/custom_nodes/comfyui-krea2edit \
+    && git -C /comfyui/custom_nodes/comfyui-krea2edit checkout -q 13ef60f20828949becada815d3cbc371eb5ccaab
+
 # Fork change (emreercin): match the local ComfyUI 0.47 stack instead: torch 2.14.1
 # CUDA 13.0 builds (needs host driver >= 580; pin the endpoint to CUDA >= 13.0) and
 # transformers 5.x (current ComfyUI runs fine with it), so local workflows behave the same.
