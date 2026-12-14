@@ -97,7 +97,7 @@ RUN git clone https://github.com/lbouaraba/comfyui-krea2edit /comfyui/custom_nod
 # Fork change (emreercin): MMAudio (video-to-audio sound effects), kijai/ComfyUI-MMAudio pinned.
 # Its requirements are installed by the custom_nodes loop below. Weights live on the volume in models/mmaudio.
 RUN git clone https://github.com/kijai/ComfyUI-MMAudio /comfyui/custom_nodes/ComfyUI-MMAudio \
-    && git -C /comfyui/custom_nodes/ComfyUI-MMAudio checkout -q 18eaeb72edc3aaf2059b57f2d96a1f6f689f19ae2
+    && git -C /comfyui/custom_nodes/ComfyUI-MMAudio checkout -q 8eaeb72edc3aaf2059b57f2d96a1f6f689f19ae2
 
 # Fork change (emreercin): match the local ComfyUI 0.47 stack instead: torch 2.14.1
 # CUDA 13.0 builds (needs host driver >= 580; pin the endpoint to CUDA >= 13.0) and
