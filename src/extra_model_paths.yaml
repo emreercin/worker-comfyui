@@ -15,3 +15,4 @@ runpod_worker_comfy:
   latent_upscale_models: models/latent_upscale_models/
   model_patches: models/model_patches/
   audio_encoders: models/audio_encoders/
+  mmaudio: models/mmaudio/
