@@ -127,6 +127,10 @@ WORKDIR /
 # Install Python runtime dependencies for the handler
 RUN uv pip install runpod requests websocket-client
 
+# SageAttention 1 (Triton kernels, no CUDA toolkit needed; gcc + python headers are installed above).
+# Enabled per endpoint with COMFY_EXTRA_ARGS=--use-sage-attention.
+RUN uv pip install sageattention==1.0.6
+
 # Add application code and scripts
 ADD src/start.sh src/network_volume.py handler.py test_input.json ./
 RUN chmod +x /start.sh
