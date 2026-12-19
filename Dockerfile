@@ -1,6 +1,27 @@
 # Build argument for base image selection
 ARG BASE_IMAGE=nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04
 
+# Stage 0 (fork change, emreercin): compile a SageAttention 2 wheel against the worker's
+# exact stack (Python 3.12, torch 2.14.1+cu130). Needs nvcc, so it uses a CUDA devel image;
+# only the wheel is copied into the worker. No GPU needed: TORCH_CUDA_ARCH_LIST picks targets
+# (8.6 = A6000/A40, 8.9 = RTX 4090, 12.0 = RTX 5090 / RTX PRO Blackwell).
+FROM nvidia/cuda:13.0.2-devel-ubuntu24.04 AS sage-build
+ARG SAGEATTN_COMMIT=eed55afe8c3213a2e32a7d6aec150fd79d6e49f5
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y python3.12 python3.12-venv python3.12-dev git wget \
+    && rm -rf /var/lib/apt/lists/*
+RUN wget -qO- https://astral.sh/uv/install.sh | sh \
+    && /root/.local/bin/uv venv /opt/venv --python /usr/bin/python3.12
+ENV PATH="/opt/venv/bin:/root/.local/bin:${PATH}"
+RUN uv pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu130 \
+    && uv pip install pip ninja "setuptools>=62,<75" "wheel>=0.38,<0.44" "packaging>=21,<24"
+RUN git clone https://github.com/thu-ml/SageAttention /src/sa \
+    && git -C /src/sa checkout -q ${SAGEATTN_COMMIT}
+# Bounded parallelism: the GitHub runner has 4 vCPU / 16 GB RAM.
+ENV TORCH_CUDA_ARCH_LIST="8.6;8.9;12.0" EXT_PARALLEL=1 MAX_JOBS=3
+RUN cd /src/sa && python -m pip wheel . --no-build-isolation --no-deps -w /wheels \
+    && ls -la /wheels
+
 # Stage 1: Base image with common dependencies
 FROM ${BASE_IMAGE} AS base
 
@@ -127,9 +148,12 @@ WORKDIR /
 # Install Python runtime dependencies for the handler
 RUN uv pip install runpod requests websocket-client
 
-# SageAttention 1 (Triton kernels, no CUDA toolkit needed; gcc + python headers are installed above).
-# Enabled per endpoint with COMFY_EXTRA_ARGS=--use-sage-attention.
-RUN uv pip install sageattention==1.0.6
+# SageAttention 2.2 (CUDA kernels; INT8 QK + FP8 PV on Ada), wheel compiled in the sage-build stage.
+# Replaces SageAttention 1.0.6 (same import name). Enabled per endpoint with
+# COMFY_EXTRA_ARGS=--use-sage-attention. Import check runs at build time (no GPU needed).
+COPY --from=sage-build /wheels /tmp/sage-wheels
+RUN uv pip install /tmp/sage-wheels/sageattention-*.whl && rm -rf /tmp/sage-wheels \
+    && python -c "import torch, importlib.metadata as m; from sageattention import _qattn_sm80, _qattn_sm89, _fused, sageattn; print('sageattention', m.version('sageattention'), 'kernels load OK')"
 
 # Add application code and scripts
 ADD src/start.sh src/network_volume.py handler.py test_input.json ./
