@@ -16,7 +16,10 @@ ENV PATH="/opt/venv/bin:/root/.local/bin:${PATH}"
 RUN uv pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu130 \
     && uv pip install pip ninja "setuptools>=62,<75" "wheel>=0.38,<0.44" "packaging>=21,<24"
 RUN git clone https://github.com/thu-ml/SageAttention /src/sa \
-    && git -C /src/sa checkout -q ${SAGEATTN_COMMIT}
+    && git -C /src/sa checkout -q ${SAGEATTN_COMMIT} \
+    && sed -i 's/"-std=c++17"/"-std=c++20"/g' /src/sa/setup.py \
+    && grep -c '"-std=c++20"' /src/sa/setup.py
+# ^ torch 2.14 headers refuse C++17 ("C++20 or later compatible compiler is required"); upstream hardcodes c++17.
 # Bounded parallelism: the GitHub runner has 4 vCPU / 16 GB RAM.
 ENV TORCH_CUDA_ARCH_LIST="8.6;8.9;12.0" EXT_PARALLEL=1 MAX_JOBS=3
 RUN cd /src/sa && python -m pip wheel . --no-build-isolation --no-deps -w /wheels \
